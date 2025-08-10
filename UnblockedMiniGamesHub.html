@@ -1,0 +1,391 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Unblocked Mini Games Hub — 100 Games (v2)</title>
+<style>
+  :root{--card-bg: rgba(255,255,255,0.08);--glass: rgba(255,255,255,0.06)}
+  body{margin:0;font-family:Inter,system-ui,Segoe UI,Roboto,sans-serif;background:linear-gradient(135deg,#1f1c2c 0%,#928DAB 100%);color:#fff;}
+  header{padding:18px;text-align:center;font-size:22px;font-weight:700;letter-spacing:0.6px}
+  .wrap{display:flex;gap:18px;padding:12px}
+  .sidebar{width:320px;padding:12px;background:linear-gradient(180deg,rgba(255,255,255,0.03),transparent);border-radius:12px}
+  .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+  .game-tile{background:var(--card-bg);padding:10px;border-radius:8px;text-align:center;cursor:pointer;transition:transform .12s ease,box-shadow .12s ease}
+  .game-tile:hover{transform:translateY(-6px);box-shadow:0 8px 24px rgba(0,0,0,0.35)}
+  .game-name{font-weight:700;font-size:13px}
+  .meta{font-size:11px;color:rgba(255,255,255,0.75)}
+  main{flex:1;display:flex;flex-direction:column;align-items:center}
+  canvas{background:#000;border-radius:10px;margin-top:12px;box-shadow:0 10px 30px rgba(0,0,0,0.5)}
+  .controls{margin-top:10px;display:flex;gap:8px;align-items:center}
+  button{background:rgba(255,255,255,0.08);border:0;padding:8px 12px;border-radius:8px;color:#fff;cursor:pointer}
+  .info{margin-top:10px;color:rgba(255,255,255,0.9);font-size:13px}
+  .footer{font-size:12px;color:rgba(255,255,255,0.6);margin-top:10px}
+  @media(max-width:900px){.wrap{flex-direction:column}.sidebar{width:auto}}
+</style>
+</head>
+<body>
+<header>🎮 Unblocked Mini Games Hub — 100 Tiny Games (v2)</header>
+<div class="wrap">
+  <aside class="sidebar">
+    <div style="font-weight:800;margin-bottom:8px">Games</div>
+    <div style="font-size:13px;color:rgba(255,255,255,0.8);margin-bottom:8px">Click a tile — only one game active at a time. Each game is tiny, optimized, and colorful.</div>
+    <div id="gamesGrid" style="max-height:66vh;overflow:auto"></div>
+    <div class="footer">Tip: press <strong>Esc</strong> to stop a game. Many games use mouse or arrow keys.</div>
+  </aside>
+
+  <main>
+    <div style="display:flex;gap:12px;align-items:center">
+      <div style="font-weight:800;font-size:18px" id="title">Select a Game</div>
+      <div id="subtitle" style="color:rgba(255,255,255,0.8)"></div>
+    </div>
+
+    <canvas id="c" width="640" height="420"></canvas>
+
+    <div class="controls">
+      <button id="stopBtn">Stop</button>
+      <button id="randBtn">Random Game</button>
+      <div style="margin-left:8px;color:rgba(255,255,255,0.9)" id="status">Idle</div>
+    </div>
+
+    <div class="info" id="instructions">Instructions will appear here after you start a game.</div>
+  </main>
+</div>
+
+<script>
+// MiniGamesHub v2 — 100 lightweight games, many are variants of a few small templates.
+const canvas = document.getElementById('c');
+const ctx = canvas.getContext('2d');
+let activeStop = null;
+let activeName = null;
+let raf = null;
+
+function stopActive() {
+  document.getElementById('status').innerText = 'Stopping...';
+  if (typeof activeStop === 'function') { try{ activeStop(); }catch(e){} }
+  activeStop = null; activeName = null; cancelAnimationFrame(raf); ctx.clearRect(0,0,canvas.width,canvas.height);
+  document.getElementById('title').innerText = 'Select a Game';
+  document.getElementById('subtitle').innerText = '';
+  document.getElementById('instructions').innerText = 'Instructions will appear here after you start a game.';
+  document.getElementById('status').innerText = 'Idle';
+}
+
+window.addEventListener('keydown', e => { if (e.key === 'Escape') stopActive(); });
+
+// UTIL: theme color helper
+function themeColor(i){ const hues = [320, 200, 40, 10, 260, 180, 30, 160, 20, 280]; return `hsl(${hues[i%hues.length]} 80% 55%)`; }
+
+// GAME TEMPLATES (each returns a stop() function to cleanup)
+
+// 1) Ping Pong (2-player local)
+function startPingPong(opts={}){
+  stopActive();
+  const color = opts.color || themeColor(0);
+  document.getElementById('title').innerText = '🏓 Ping Pong — '+(opts.variant||'Classic');
+  document.getElementById('instructions').innerText = 'W/S for left paddle. ↑/↓ for right paddle.';
+  document.getElementById('status').innerText = 'Playing';
+  let p1y = 160, p2y = 160, ballx = 320, bally = 210, vx = 4, vy = 3, s1=0,s2=0;
+  const keys = {};
+  function keyDown(e){ keys[e.key] = true; }
+  function keyUp(e){ keys[e.key] = false; }
+  function loop(){
+    // update
+    if (keys['w']) p1y -= 6; if (keys['s']) p1y += 6; if (keys['ArrowUp']) p2y -=6; if (keys['ArrowDown']) p2y +=6;
+    p1y = Math.max(10,Math.min(320,p1y)); p2y = Math.max(10,Math.min(320,p2y));
+    ballx += vx; bally += vy;
+    if (bally < 10 || bally > 410) vy *= -1;
+    if (ballx < 40 && bally > p1y && bally < p1y+80) vx *= -1;
+    if (ballx > 600 && bally > p2y && bally < p2y+80) vx *= -1;
+    if (ballx < 0){ s2++; ballx=320; bally=210; vx=4; vy=3; }
+    if (ballx > 640){ s1++; ballx=320; bally=210; vx=-4; vy=3; }
+    // draw
+    ctx.fillStyle = '#041014'; ctx.fillRect(0,0,640,420);
+    // net
+    ctx.fillStyle = 'rgba(255,255,255,0.06)'; for(let y=10;y<420;y+=16) ctx.fillRect(318,y,4,8);
+    // paddles
+    ctx.fillStyle = color; ctx.fillRect(20,p1y,12,80); ctx.fillRect(608,p2y,12,80);
+    // ball
+    ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(ballx,bally,8,0,Math.PI*2); ctx.fill();
+    // scores
+    ctx.fillStyle = '#fff'; ctx.font='28px monospace'; ctx.fillText(s1,260,40); ctx.fillText(s2,360,40);
+    raf = requestAnimationFrame(loop);
+  }
+  document.addEventListener('keydown', keyDown); document.addEventListener('keyup', keyUp);
+  loop();
+  return function stop(){ cancelAnimationFrame(raf); document.removeEventListener('keydown', keyDown); document.removeEventListener('keyup', keyUp); };
+}
+
+// 2) Basketball Hoops (click to shoot)
+function startBasketball(opts={}){
+  stopActive();
+  const color = opts.color || themeColor(1);
+  document.getElementById('title').innerText = '🏀 Basketball Hoops — '+(opts.variant||'Arc Shot');
+  document.getElementById('instructions').innerText = 'Click to shoot. Hold for more power.';
+  document.getElementById('status').innerText = 'Playing';
+  let score = 0; let holding=false, power=0; let ball={x:320,y:360,vx:0,vy:0,active:false};
+  function mDown(e){ holding=true; }
+  function mUp(e){ if (!ball.active){ ball.active=true; ball.vy=-10-power; ball.vx=(e.offsetX-320)/15; power=0; } holding=false; }
+  function loop(){ ctx.fillStyle='#87CEEB'; ctx.fillRect(0,0,640,420);
+    // rim
+    ctx.fillStyle='#b22222'; ctx.fillRect(520,140,60,8);
+    // shooter
+    if (holding){ power = Math.min(18,power+0.6); ctx.fillStyle='gold'; ctx.fillRect(20,380-power*2,20,power*2); }
+    if (ball.active){ ball.x += ball.vx; ball.y += ball.vy; ball.vy += 0.45; ctx.fillStyle='orange'; ctx.beginPath(); ctx.arc(ball.x,ball.y,12,0,Math.PI*2); ctx.fill();
+      if (ball.y>420){ ball={x:320,y:360,vx:0,vy:0,active:false}; }
+      if (ball.x >520 && ball.x <580 && ball.y >120 && ball.y <160){ score++; ball.active=false; }
+    } else { ctx.fillStyle='orange'; ctx.beginPath(); ctx.arc(320,360,12,0,Math.PI*2); ctx.fill(); }
+    // score
+    ctx.fillStyle='#fff'; ctx.font='20px sans-serif'; ctx.fillText('Score: '+score, 10,26);
+    raf = requestAnimationFrame(loop);
+  }
+  canvas.addEventListener('mousedown', mDown); canvas.addEventListener('mouseup', mUp);
+  loop();
+  return function stop(){ cancelAnimationFrame(raf); canvas.removeEventListener('mousedown', mDown); canvas.removeEventListener('mouseup', mUp); };
+}
+
+// 3) Snake (single-player)
+function startSnake(opts={}){
+  stopActive();
+  const color = opts.color || themeColor(2);
+  document.getElementById('title').innerText = '🐍 Snake — '+(opts.variant||'Classic');
+  document.getElementById('instructions').innerText = 'Arrow keys to move.';
+  document.getElementById('status').innerText = 'Playing';
+  const cols = 32, rows = 21, cell=20; let snake=[{x:8,y:10}]; let dir={x:1,y:0}; let food={x:15,y:10}; let alive=true, speed=8, tick=0; const keys={};
+  function key(e){ if(e.type==='keydown'){ if(e.key==='ArrowUp')dir={x:0,y:-1}; if(e.key==='ArrowDown')dir={x:0,y:1}; if(e.key==='ArrowLeft')dir={x:-1,y:0}; if(e.key==='ArrowRight')dir={x:1,y:0}; }}
+  function loop(){ tick++; if (tick%Math.floor(12 - Math.min(9,speed))===0 && alive){ // move
+      const head = {x:snake[0].x+dir.x, y:snake[0].y+dir.y};
+      if (head.x<0||head.x>=cols||head.y<0||head.y>=rows||snake.some(s=>s.x===head.x&&s.y===head.y)){ alive=false; }
+      else{ snake.unshift(head); if (head.x===food.x&&head.y===food.y){ speed+=0.4; placeFood(); } else snake.pop(); }
+    }
+    // draw
+    ctx.fillStyle='#042'; ctx.fillRect(0,0,cols*cell,rows*cell);
+    for(const s of snake){ ctx.fillStyle=color; ctx.fillRect(s.x*cell+1,s.y*cell+1,cell-2,cell-2); }
+    ctx.fillStyle='yellow'; ctx.fillRect(food.x*cell+1,food.y*cell+1,cell-2,cell-2);
+    if (!alive){ ctx.fillStyle='rgba(0,0,0,0.6)'; ctx.fillRect(0,0,cols*cell,rows*cell); ctx.fillStyle='#fff'; ctx.font='28px sans-serif'; ctx.fillText('Game Over',220,210); }
+    raf = requestAnimationFrame(loop);
+  }
+  function placeFood(){ food={x:Math.floor(Math.random()*cols),y:Math.floor(Math.random()*rows)}; if (snake.some(s=>s.x===food.x&&s.y===food.y)) placeFood(); }
+  placeFood(); document.addEventListener('keydown', key); loop();
+  return function stop(){ cancelAnimationFrame(raf); document.removeEventListener('keydown', key); };
+}
+
+// 4) Tic-Tac-Toe
+function startTicTacToe(opts={}){
+  stopActive();
+  const color = opts.color || themeColor(3);
+  document.getElementById('title').innerText = '✖️◯ Tic-Tac-Toe — '+(opts.variant||'2P');
+  document.getElementById('instructions').innerText = 'Click a cell to place. Local 2-player.';
+  document.getElementById('status').innerText = 'Playing';
+  const size=3; let board=Array(size*size).fill(null); let xNext=true; function draw(){ ctx.fillStyle='#052'; ctx.fillRect(0,0,640,420); const w=120,h=120,ox=160,oy=60; ctx.strokeStyle='rgba(255,255,255,0.25)'; for(let r=0;r<size;r++){ for(let c=0;c<size;c++){ ctx.strokeRect(ox+c*w,oy+r*h,w,h); const v=board[r*3+c]; if(v){ ctx.fillStyle=v==='X'?color:'#fff'; ctx.font='64px monospace'; ctx.fillText(v,ox+c*w+40,oy+r*h+80);} }} }
+  function click(e){ const rect=canvas.getBoundingClientRect(); const mx=e.clientX-rect.left, my=e.clientY-rect.top; const w=120,h=120,ox=160,oy=60; const c=Math.floor((mx-ox)/w), r=Math.floor((my-oy)/h); if(c<0||r<0||c>=3||r>=3) return; const idx=r*3+c; if(board[idx]) return; board[idx]=xNext?'X':'O'; xNext=!xNext; const winner=check(); if(winner) { document.getElementById('instructions').innerText = 'Winner: '+winner+' — press Esc to stop'; canvas.removeEventListener('click', click); } }
+  function check(){ const lines=[[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]]; for(const l of lines){ const [a,b,c]=l; if(board[a]&&board[a]===board[b]&&board[a]===board[c]) return board[a]; } if(board.every(Boolean)) return 'Draw'; return null; }
+  function loop(){ draw(); raf=requestAnimationFrame(loop); }
+  canvas.addEventListener('click', click); loop();
+  return function stop(){ cancelAnimationFrame(raf); canvas.removeEventListener('click', click); };
+}
+
+// 5) Memory Match (cards)
+function startMemory(opts={}){
+  stopActive();
+  const color = opts.color || themeColor(4);
+  document.getElementById('title').innerText = '🧠 Memory Match — '+(opts.variant||'Pairs');
+  document.getElementById('instructions').innerText = 'Click tiles to reveal. Match pairs.';
+  document.getElementById('status').innerText = 'Playing';
+  // We'll render as small grid on canvas
+  const n=12, cols=6, rows=2, cell=80; let pairs = Array.from({length:n/2},(_,i)=>i+1).flatMap(x=>[x,x]); for(let i=pairs.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [pairs[i],pairs[j]]=[pairs[j],pairs[i]]; }
+  let reveal=Array(n).fill(false), matched=Array(n).fill(false), first=null;
+  function click(e){ const rect=canvas.getBoundingClientRect(); const mx=e.clientX-rect.left, my=e.clientY-rect.top; const ox=70,oy=50; const c=Math.floor((mx-ox)/cell), r=Math.floor((my-oy)/cell); if(c<0||r<0||c>=cols||r>=rows) return; const idx=r*cols+c; if(reveal[idx]||matched[idx]) return; reveal[idx]=true; if(first===null) first=idx; else{ if(pairs[first]===pairs[idx]){ matched[first]=matched[idx]=true; } else { setTimeout(()=>{ reveal[first]=false; reveal[idx]=false; first=null; },480); } first=null; } }
+  function draw(){ ctx.fillStyle='#041328'; ctx.fillRect(0,0,640,420); const ox=70,oy=50; for(let r=0;r<rows;r++){ for(let c=0;c<cols;c++){ const i=r*cols+c; const x=ox+c*cell,y=oy+r*cell; ctx.fillStyle = matched[i] ? 'rgba(255,255,255,0.85)' : '#fff'; ctx.fillStyle = reveal[i]||matched[i] ? color : '#eee'; ctx.fillRect(x,y,cell-8,cell-8); if(reveal[i]||matched[i]){ ctx.fillStyle='#000'; ctx.font='28px monospace'; ctx.fillText(pairs[i], x+28, y+48); } } }
+    raf=requestAnimationFrame(draw);
+  }
+  canvas.addEventListener('click', click); draw();
+  return function stop(){ cancelAnimationFrame(raf); canvas.removeEventListener('click', click); };
+}
+
+// 6) Pong vs AI (single vs cpu)
+function startPongAI(opts={}){
+  stopActive();
+  const color = opts.color || themeColor(5);
+  document.getElementById('title').innerText = 'Pong AI — '+(opts.variant||'Bot Match');
+  document.getElementById('instructions').innerText = 'Move mouse to control left paddle.';
+  document.getElementById('status').innerText = 'Playing';
+  let p1y=160, p2y=160, ballx=320,bally=210,vx=4,vy=3,s1=0,s2=0;
+  function loop(){ // AI follows ball with delay
+    p1y = Math.max(10, Math.min(320, (canvas._mouseY||200)-40)); p2y += (bally - (p2y+40))*0.05; p2y = Math.max(10,Math.min(320,p2y)); ballx+=vx; bally+=vy; if(bally<10||bally>410) vy*=-1; if(ballx<40 && bally>p1y && bally<p1y+80) vx*=-1; if(ballx>600 && bally>p2y && bally<p2y+80) vx*=-1; if(ballx<0){ s2++; ballx=320; bally=210; } if(ballx>640){ s1++; ballx=320; bally=210; }
+    ctx.fillStyle='#010'; ctx.fillRect(0,0,640,420); ctx.fillStyle=color; ctx.fillRect(20,p1y,12,80); ctx.fillRect(608,p2y,12,80); ctx.fillStyle='#fff'; ctx.beginPath(); ctx.arc(ballx,bally,8,0,Math.PI*2); ctx.fill(); ctx.fillText(s1,260,40); ctx.fillText(s2,360,40);
+    raf=requestAnimationFrame(loop);
+  }
+  function onMove(e){ const rect=canvas.getBoundingClientRect(); canvas._mouseY = e.clientY-rect.top; }
+  canvas.addEventListener('mousemove', onMove); loop();
+  return function stop(){ cancelAnimationFrame(raf); canvas.removeEventListener('mousemove', onMove); };
+}
+
+// 7) Breakout (single)
+function startBreakout(opts={}){
+  stopActive();
+  const color = opts.color || themeColor(6);
+  document.getElementById('title').innerText = '🧱 Breakout — '+(opts.variant||'Blocks');
+  document.getElementById('instructions').innerText = 'Move mouse to control paddle, keep the ball in play.';
+  document.getElementById('status').innerText = 'Playing';
+  let paddleX=260, ball={x:320,y:320,vx:4,vy:-4}; const rows=4,cols=8; let bricks=[]; for(let r=0;r<rows;r++) for(let c=0;c<cols;c++) bricks.push({x:60+c*70,y:40+r*30,w:60,h:20,alive:true});
+  function loop(){ ball.x+=ball.vx; ball.y+=ball.vy; if(ball.x<8||ball.x>632) ball.vx*=-1; if(ball.y<8) ball.vy*=-1; if(ball.y>420){ ball.x=320; ball.y=320; ball.vy=-4; }
+    // paddle
+    if(ball.y>360 && ball.x>paddleX && ball.x<paddleX+120) ball.vy*=-1;
+    // bricks
+    for(const b of bricks){ if(b.alive && ball.x>b.x && ball.x<b.x+b.w && ball.y>b.y && ball.y<b.y+b.h){ b.alive=false; ball.vy*=-1; } }
+    // draw
+    ctx.fillStyle='#052'; ctx.fillRect(0,0,640,420); for(const b of bricks){ if(b.alive){ ctx.fillStyle=color; ctx.fillRect(b.x,b.y,b.w,b.h); }} ctx.fillStyle='white'; ctx.fillRect(paddleX,380,120,12); ctx.beginPath(); ctx.arc(ball.x,ball.y,8,0,Math.PI*2); ctx.fill(); raf=requestAnimationFrame(loop);
+  }
+  function onMove(e){ const rect=canvas.getBoundingClientRect(); paddleX = Math.max(0,Math.min(520,e.clientX-rect.left-60)); }
+  canvas.addEventListener('mousemove', onMove); loop();
+  return function stop(){ cancelAnimationFrame(raf); canvas.removeEventListener('mousemove', onMove); };
+}
+
+// 8) Whack-a-Mole (click targets)
+function startWhack(opts={}){
+  stopActive();
+  const color = opts.color || themeColor(7);
+  document.getElementById('title').innerText = '  mole — Whack-a-Mole';
+  document.getElementById('instructions').innerText = 'Click the moles when they pop.';
+  document.getElementById('status').innerText = 'Playing';
+  const holes=[{x:120,y:140},{x:260,y:140},{x:400,y:140},{x:200,y:240},{x:340,y:240}]; let mole=null, score=0; let running=true;
+  function spawn(){ if(!running) return; mole = holes[Math.floor(Math.random()*holes.length)]; setTimeout(spawn,700 + Math.random()*900); }
+  function click(e){ const rect=canvas.getBoundingClientRect(); const mx=e.clientX-rect.left, my=e.clientY-rect.top; if(mole && Math.hypot(mx-mole.x,my-mole.y)<30){ score++; mole=null; } }
+  function loop(){ ctx.fillStyle='#002'; ctx.fillRect(0,0,640,420); for(const h of holes){ ctx.fillStyle='#444'; ctx.beginPath(); ctx.arc(h.x,h.y,34,0,Math.PI*2); ctx.fill(); } if(mole){ ctx.fillStyle=color; ctx.beginPath(); ctx.arc(mole.x,mole.y,28,0,Math.PI*2); ctx.fill(); } ctx.fillStyle='#fff'; ctx.fillText('Score: '+score, 8,20); raf=requestAnimationFrame(loop); }
+  canvas.addEventListener('click', click); spawn(); loop();
+  return function stop(){ running=false; cancelAnimationFrame(raf); canvas.removeEventListener('click', click); };
+}
+
+// 9) Catch the Stars (move basket horizontally)
+function startCatchStars(opts={}){
+  stopActive();
+  const color = opts.color || themeColor(8);
+  document.getElementById('title').innerText = '✨ Star Catcher — '+(opts.variant||'Easy');
+  document.getElementById('instructions').innerText = 'Move mouse to move basket. Catch falling stars.';
+  document.getElementById('status').innerText = 'Playing';
+  let stars = [], score=0, basketX=280;
+  function loop(){ if(Math.random()<0.04) stars.push({x:Math.random()*600,y:-10,vy:1+Math.random()*2}); for(const s of stars){ s.y+=s.vy; if(s.y>360 && Math.abs(s.x-basketX-40)<50){ score++; s.y=999; } }
+    stars = stars.filter(s=>s.y<450);
+    ctx.fillStyle='#021'; ctx.fillRect(0,0,640,420); for(const s of stars){ ctx.fillStyle='gold'; ctx.beginPath(); ctx.arc(s.x,s.y,8,0,Math.PI*2); ctx.fill(); }
+    ctx.fillStyle=color; ctx.fillRect(basketX,380,120,24); ctx.fillStyle='#fff'; ctx.fillText('Score: '+score,10,20); raf=requestAnimationFrame(loop);
+  }
+  function onMove(e){ const rect=canvas.getBoundingClientRect(); basketX = Math.max(0,Math.min(520,e.clientX-rect.left-60)); }
+  canvas.addEventListener('mousemove', onMove); loop();
+  return function stop(){ cancelAnimationFrame(raf); canvas.removeEventListener('mousemove', onMove); };
+}
+
+// 10) Space Shooter (simple)
+function startShooter(opts={}){
+  stopActive();
+  const color = opts.color || themeColor(9);
+  document.getElementById('title').innerText = '🚀 Star Shooter — '+(opts.variant||'Blaster');
+  document.getElementById('instructions').innerText = 'Move mouse, click to shoot.';
+  document.getElementById('status').innerText = 'Playing';
+  let shipX=300, bullets=[], enemies=[], score=0;
+  function loop(){ if(Math.random()<0.02) enemies.push({x:Math.random()*560,y:-10,vy:1+Math.random()*1.6}); for(const b of bullets){ b.y -= 6; } for(const e of enemies){ e.y += e.vy; }
+    // collisions
+    bullets = bullets.filter(b=>{ let alive=true; for(const e of enemies){ if(Math.hypot(b.x-e.x,b.y-e.y)<24){ e.dead=true; alive=false; score+=1; } } return alive; }); enemies = enemies.filter(e=>!e.dead && e.y<460);
+    // draw
+    ctx.fillStyle='#001'; ctx.fillRect(0,0,640,420);
+    ctx.fillStyle='white'; ctx.fillRect(shipX+12,370,20,30);
+    for(const b of bullets){ ctx.fillRect(b.x,b.y,4,10); }
+    for(const e of enemies){ ctx.fillStyle=color; ctx.fillRect(e.x,e.y,28,16); }
+    ctx.fillStyle='#fff'; ctx.fillText('Score: '+score,10,20);
+    raf=requestAnimationFrame(loop);
+  }
+  function onMove(e){ const rect=canvas.getBoundingClientRect(); shipX = Math.max(0,Math.min(600,e.clientX-rect.left-12)); }
+  function onClick(){ bullets.push({x:shipX+22,y:360}); }
+  canvas.addEventListener('mousemove', onMove); canvas.addEventListener('click', onClick); loop();
+  return function stop(){ cancelAnimationFrame(raf); canvas.removeEventListener('mousemove', onMove); canvas.removeEventListener('click', onClick); };
+}
+
+// 11) Mini Minesweeper (6x6 grid)
+function startMinesweeper(opts={}){
+  stopActive();
+  const color = opts.color || themeColor(0);
+  document.getElementById('title').innerText = '💣 Mini Minesweeper';
+  document.getElementById('instructions').innerText = 'Click to reveal. Right-click to flag (or long press).';
+  document.getElementById('status').innerText = 'Playing';
+  const cols=6, rows=6, cell=60; let grid=[]; for(let i=0;i<cols*rows;i++) grid.push({mine:false,rev:false,flag:false}); // place mines
+  const mines=7; for(let k=0;k<mines;k++){ let i=Math.floor(Math.random()*cols*rows); if(grid[i].mine){ k--; } else grid[i].mine=true; }
+  function neighbors(i){ const out=[]; const x=i%cols,y=Math.floor(i/cols); for(let dx=-1;dx<=1;dx++) for(let dy=-1;dy<=1;dy++){ if(dx===0&&dy===0) continue; const nx=x+dx, ny=y+dy; if(nx>=0&&nx<cols&&ny>=0&&ny<rows) out.push(ny*cols+nx); } return out; }
+  function calc(i){ return neighbors(i).filter(j=>grid[j].mine).length; }
+  function reveal(i){ if(grid[i].rev||grid[i].flag) return; grid[i].rev=true; if(grid[i].mine) { // game over
+      for(const g of grid) if(g.mine) g.rev=true; return; }
+    if(calc(i)===0) for(const n of neighbors(i)) reveal(n);
+  }
+  function click(e){ const rect=canvas.getBoundingClientRect(); const mx=e.clientX-rect.left,my=e.clientY-rect.top; const cx=Math.floor(mx/cell), cy=Math.floor(my/cell); if(cx<0||cy<0||cx>=cols||cy>=rows) return; const idx=cy*cols+cx; reveal(idx); }
+  function draw(){ ctx.fillStyle='#012'; ctx.fillRect(0,0,cols*cell,rows*cell); for(let y=0;y<rows;y++){ for(let x=0;x<cols;x++){ const i=y*cols+x; const g=grid[i]; const px=x*cell, py=y*cell; ctx.fillStyle=g.rev?'#eee':'#444'; ctx.fillRect(px+2,py+2,cell-4,cell-4); if(g.rev){ if(g.mine){ ctx.fillStyle='red'; ctx.fillRect(px+18,py+18,cell-36,cell-36); } else { const n=calc(i); if(n>0){ ctx.fillStyle='#000'; ctx.font='20px monospace'; ctx.fillText(n, px+24, py+36); } } } } }
+    raf=requestAnimationFrame(draw);
+  }
+  canvas.addEventListener('click', click); draw();
+  return function stop(){ cancelAnimationFrame(raf); canvas.removeEventListener('click', click); };
+}
+
+// 12) Simple Runner (dodge obstacles)
+function startRunner(opts={}){
+  stopActive();
+  const color = opts.color || themeColor(2);
+  document.getElementById('title').innerText = '🏃 Lane Runner — '+(opts.variant||'Dash');
+  document.getElementById('instructions').innerText = 'Use left/right arrows to switch lanes and dodge obstacles.';
+  document.getElementById('status').innerText = 'Playing';
+  const lanes=[160,280,400]; let pos=1, obstacles=[]; let yoff=0, score=0;
+  function key(e){ if(e.key==='ArrowLeft') pos=Math.max(0,pos-1); if(e.key==='ArrowRight') pos=Math.min(2,pos+1); }
+  function loop(){ if(Math.random()<0.03) obstacles.push({lane:Math.floor(Math.random()*3), y:-40}); for(const o of obstacles){ o.y += 6; if(o.y>420) { score++; o.dead=true; } }
+    obstacles = obstacles.filter(o=>!o.dead && o.y<480);
+    // collision check
+    for(const o of obstacles){ if(o.lane===pos && o.y>320 && o.y<400){ // hit
+        // reset
+        obstacles=[]; score=0; break; } }
+    ctx.fillStyle='#050'; ctx.fillRect(0,0,640,420); ctx.fillStyle=color; ctx.fillRect(lanes[pos]-40,340,80,60);
+    for(const o of obstacles){ ctx.fillStyle='gray'; ctx.fillRect(lanes[o.lane]-20,o.y,40,40); }
+    ctx.fillStyle='#fff'; ctx.fillText('Score: '+score, 10,20);
+    raf=requestAnimationFrame(loop);
+  }
+  document.addEventListener('keydown', key); loop();
+  return function stop(){ cancelAnimationFrame(raf); document.removeEventListener('keydown', key); };
+}
+
+// We'll build a list of templates and create 100 variants by applying themes/variants.
+const templates = [
+  {name:'Ping Pong', fn:startPingPong},
+  {name:'Basketball Hoops', fn:startBasketball},
+  {name:'Snake', fn:startSnake},
+  {name:'Tic-Tac-Toe', fn:startTicTacToe},
+  {name:'Memory Match', fn:startMemory},
+  {name:'Pong AI', fn:startPongAI},
+  {name:'Breakout', fn:startBreakout},
+  {name:'Whack-a-Mole', fn:startWhack},
+  {name:'Star Catcher', fn:startCatchStars},
+  {name:'Star Shooter', fn:startShooter},
+  {name:'Mini Minesweeper', fn:startMinesweeper},
+  {name:'Lane Runner', fn:startRunner}
+];
+
+// Generate 100 game entries
+const variants = ['Neon','Sunset','Candy','Aqua','Galaxy','Retro','Cyber','Gold','Jungle','Blaze'];
+const games = [];
+for(let i=0;i<100;i++){
+  const t = templates[i % templates.length];
+  const v = variants[i % variants.length];
+  const id = `${t.name.replace(/\s+/g,'')}_${i}`;
+  games.push({ id, title: `${t.name} — ${v} ${Math.floor(i/templates.length)+1}`, fn: t.fn, themeIndex: i });
+}
+
+// Render tiles
+const grid = document.getElementById('gamesGrid');
+for(const g of games){ const el = document.createElement('div'); el.className='game-tile'; el.innerHTML = `<div class="game-name">${g.title}</div><div class="meta">${g.id}</div>`; el.onclick = ()=>{ // start
+    stopActive(); document.getElementById('title').innerText = g.title; document.getElementById('subtitle').innerText = ''; document.getElementById('status').innerText='Loading...';
+    // small delay to let UI update
+    setTimeout(()=>{ activeStop = g.fn({color: themeColor(g.themeIndex%10), variant: g.title.split('—')[1].trim()}); activeName = g.title; document.getElementById('status').innerText='Playing'; }, 50);
+  }; grid.appendChild(el); }
+
+// Stop & Random buttons
+document.getElementById('stopBtn').addEventListener('click', stopActive);
+document.getElementById('randBtn').addEventListener('click', ()=>{ const r = games[Math.floor(Math.random()*games.length)]; r && (document.querySelector(`[data-id='${r.id}']`)?.click(), r.fn({color: themeColor(r.themeIndex%10)})); const els = Array.from(document.querySelectorAll('.game-tile')); els[Math.floor(Math.random()*els.length)].click(); });
+
+// responsive canvas clearing on stop
+stopActive();
+</script>
+</body>
+</html>
